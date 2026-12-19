@@ -43,3 +43,8 @@ Reference: [API Contract Watch technical context](https://spec.openapis.org/oas/
 ## Transparência / Attribution
 
 Código e documentação produzidos com assistência de IA e validação automatizada. Protótipo educacional original, não produto de produção ou evidência de autoria independente; uso somente com dados sintéticos. [Security notes](SECURITY.md).
+
+
+## Revisão incremental V5 — 19/12/2026
+
+Mudanças em restrições de campos, requisitos de segurança, cabeçalhos e conteúdos não JSON passam a exigir revisão manual quando fora da análise de compatibilidade suportada. Isso reduz falsos negativos; a ferramenta continua sem validar toda a especificação. Regressões incluídas: 15 testes locais aprovados. A revisão é técnica e parcial; não representa certificação, auditoria de segurança integral ou autoria exclusivamente humana.

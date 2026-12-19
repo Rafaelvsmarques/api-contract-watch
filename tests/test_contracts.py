@@ -36,6 +36,33 @@ class ContractTests(unittest.TestCase):
     def test_reference_manual_review(self):
         new=spec();new["paths"]["/tickets"]["get"]["requestBody"]={"$ref":"#/components/requestBodies/example"}
         self.assertEqual(compare_contracts(spec(),new)["status"],"review")
+    def test_enum_constraint_change_needs_review(self):
+        old = spec(response_schema(["id"]))
+        new = copy.deepcopy(old)
+        field = new["paths"]["/tickets"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["id"]
+        field["enum"] = ["limited"]
+        result = compare_contracts(old, new)
+        self.assertEqual(result["status"], "review")
+        self.assertIn("response_constraints_changed", {f["code"] for f in result["findings"]})
+
+    def test_global_security_change_needs_review(self):
+        old = spec()
+        new = copy.deepcopy(old)
+        new["security"] = [{"tokenAuth": []}]
+        self.assertEqual(compare_contracts(old, new)["status"], "review")
+
+    def test_non_json_media_change_needs_review(self):
+        old = spec()
+        new = copy.deepcopy(old)
+        new["paths"]["/tickets"]["get"]["responses"]["200"]["content"] = {"application/xml": {"schema": {"type": "string"}}}
+        self.assertEqual(compare_contracts(old, new)["status"], "review")
+
+    def test_editorial_description_is_not_a_break(self):
+        old = spec()
+        new = copy.deepcopy(old)
+        new["paths"]["/tickets"]["get"]["responses"]["200"]["description"] = "New wording"
+        self.assertEqual(compare_contracts(old, new)["status"], "no_detected_breaks")
+
     def test_invalid(self):
         with self.assertRaises(ContractError): compare_contracts({}, spec())
     def test_api(self):
