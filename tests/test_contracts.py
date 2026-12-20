@@ -57,6 +57,35 @@ class ContractTests(unittest.TestCase):
         new["paths"]["/tickets"]["get"]["responses"]["200"]["content"] = {"application/xml": {"schema": {"type": "string"}}}
         self.assertEqual(compare_contracts(old, new)["status"], "review")
 
+    def test_response_json_media_removal_needs_review_even_without_schema(self):
+        old = spec()
+        old["paths"]["/tickets"]["get"]["responses"]["200"]["content"] = {
+            "application/json": {}
+        }
+        result = compare_contracts(old, spec())
+        self.assertEqual(result["status"], "review")
+        self.assertIn("response_media_or_headers_changed", {f["code"] for f in result["findings"]})
+
+    def test_request_json_media_change_needs_review_even_without_schema(self):
+        old = spec()
+        new = copy.deepcopy(old)
+        new["paths"]["/tickets"]["get"]["requestBody"] = {"content": {"application/json": {}}}
+        result = compare_contracts(old, new)
+        self.assertEqual(result["status"], "review")
+        self.assertIn("request_media_changed", {f["code"] for f in result["findings"]})
+
+    def test_security_scheme_change_needs_review(self):
+        old = spec()
+        old["security"] = [{"auth": []}]
+        old["components"] = {"securitySchemes": {"auth": {"type": "http", "scheme": "bearer"}}}
+        new = copy.deepcopy(old)
+        new["components"]["securitySchemes"]["auth"] = {
+            "type": "apiKey", "in": "header", "name": "X-Key"
+        }
+        result = compare_contracts(old, new)
+        self.assertEqual(result["status"], "review")
+        self.assertIn("document_contract_changed", {f["code"] for f in result["findings"]})
+
     def test_editorial_description_is_not_a_break(self):
         old = spec()
         new = copy.deepcopy(old)

@@ -102,13 +102,13 @@ def schema_constraints_changed(old_schema, new_schema, old_props, new_props):
     )
 
 
-def other_media_changed(old_value, new_value):
-    # O laboratório interpreta application/json, mas não promete entender XML,
-    # formulários ou outros tipos de mídia. Mudanças nesses tipos não passam em branco.
+def media_changed(old_value, new_value):
+    # A presença de um tipo de mídia importa mesmo sem schema declarado.
+    # Para tipos não JSON, o laboratório apenas sinaliza mudanças para revisão.
     old_content = mapping(old_value.get("content", {}), "content")
     new_content = mapping(new_value.get("content", {}), "content")
     if set(old_content) != set(new_content):
-        return bool((set(old_content) | set(new_content)) - {"application/json"})
+        return True
     return any(old_content[key] != new_content[key]
                for key in old_content if key != "application/json")
 
@@ -121,6 +121,10 @@ def compare_contracts(before, after):
     for key in ("openapi", "security", "servers", "webhooks"):
         if before.get(key) != after.get(key):
             add("review", "DOCUMENT", "document_contract_changed", f"Review changed {key}.")
+    old_security = mapping(before.get("components", {}), "components").get("securitySchemes")
+    new_security = mapping(after.get("components", {}), "components").get("securitySchemes")
+    if old_security != new_security:
+        add("review", "DOCUMENT", "document_contract_changed", "Review changed security schemes.")
     for name, (old_item, old) in sorted(previous.items()):
         if name not in current:
             add("breaking", name, "operation_removed", "Previously available operation was removed.")
@@ -159,9 +163,9 @@ def compare_contracts(before, after):
                 add("breaking", name, "request_field_required", f"Request field required: {field}")
             if schema_constraints_changed(old_schema, new_schema, op_old, op_new):
                 add("review", name, "request_constraints_changed", "Review constraints beyond inline field types.")
-            if other_media_changed(mapping(old.get("requestBody", {}), "requestBody"),
+            if media_changed(mapping(old.get("requestBody", {}), "requestBody"),
                                    mapping(new.get("requestBody", {}), "requestBody")):
-                add("review", name, "request_media_changed", "Review non-JSON request content.")
+                add("review", name, "request_media_changed", "Review request media types or unsupported content.")
             for field in sorted(op_old.keys() & op_new.keys()):
                 if op_old[field].get("type") != op_new[field].get("type"):
                     add("review", name, "request_type_changed", f"Request field type changed: {field}")
@@ -180,7 +184,7 @@ def compare_contracts(before, after):
                 pb, rb = simple_fields(schema_b)
                 if schema_constraints_changed(schema_a, schema_b, pa, pb):
                     add("review", name, "response_constraints_changed", f"Review response {status} constraints.")
-                if other_media_changed(a, b) or a.get("headers") != b.get("headers"):
+                if media_changed(a, b) or a.get("headers") != b.get("headers"):
                     add("review", name, "response_media_or_headers_changed", f"Review response {status} content or headers.")
                 for field in sorted(ra - rb):
                     add("breaking", name, "response_guarantee_removed", f"Response {status} no longer guarantees {field}")
